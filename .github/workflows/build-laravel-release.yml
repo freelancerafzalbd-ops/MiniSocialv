@@ -1,0 +1,62 @@
+name: Build Laravel cPanel Release (with real vendor/)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3 and extensions
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo, pdo_mysql, openssl, tokenizer, json, fileinfo, ctype, xml, bcmath, curl
+          tools: composer:v2
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Build React/PWA Frontend
+        run: |
+          npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+          npm run build
+
+      - name: Install real Laravel Composer vendor/ dependencies
+        working-directory: ./backend
+        run: |
+          composer validate --no-check-all --strict || true
+          composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction --no-scripts
+          mkdir -p bootstrap/cache storage/app/public/posts storage/app/public/stories storage/app/public/avatars storage/app/public/proofs storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs
+          chmod -R 775 bootstrap/cache storage
+
+      - name: Copy built frontend assets into Laravel public/
+        run: |
+          mkdir -p backend/public/app
+          cp dist/index.html backend/public/app/index.html
+          rm -f dist/index.html
+          cp -rn dist/* backend/public/
+          cp backend/.env.example backend/.env.cpanel.example
+
+      - name: Create cPanel-ready ZIP archive (includes vendor/)
+        run: |
+          cd backend && zip -r ../MiniSocial-cpanel-ready.zip . -x "*.git*" "tests/*"
+          cd ..
+          ls -lh MiniSocial-cpanel-ready.zip
+
+      - name: Upload downloadable cPanel release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiniSocial-cpanel-ready
+          path: MiniSocial-cpanel-ready.zip
+          retention-days: 30

@@ -1,0 +1,6 @@
+{
+  "name": "MiniSocial",
+  "description": "Social earning platform with dynamic earning channels, micro jobs, PTC, short links, social feed with media uploads, social engagement rewards, wallet, referrals, PWA, and super admin panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
